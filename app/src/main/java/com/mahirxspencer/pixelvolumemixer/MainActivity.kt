@@ -151,7 +151,7 @@ fun VolumeMixerScreen(
                         IconButton(onClick = onRefresh) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_refresh),
-                                contentDescription = "Refresh active audio apps"
+                                contentDescription = "再生中のアプリを更新"
                             )
                         }
                     }
@@ -376,7 +376,7 @@ private fun NowPlayingAppCard(
                                 color = MaterialTheme.colorScheme.secondaryContainer
                             ) {
                                 Text(
-                                    text = "${app.activePlayerCount} players",
+                                    text = "${app.activePlayerCount} 音源",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -417,7 +417,7 @@ private fun NowPlayingAppCard(
                     }
                 ) {
                     Text(
-                        text = if (app.isMuted) "Muted" else "$effectivePercent%",
+                        text = if (app.isMuted) "ミュート" else "$effectivePercent%",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = if (app.isMuted) {
@@ -442,7 +442,7 @@ private fun NowPlayingAppCard(
                         painter = painterResource(
                             if (app.isMuted) R.drawable.ic_volume_off else R.drawable.ic_volume_up
                         ),
-                        contentDescription = if (app.isMuted) "Unmute ${app.appName}" else "Mute ${app.appName}"
+                        contentDescription = if (app.isMuted) "${app.appName} のミュート解除" else "${app.appName} をミュート"
                     )
                 }
 
@@ -509,7 +509,7 @@ private fun SavedAppVolumeCard(
                                 color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Text(
-                                    text = "Playing",
+                                    text = "再生中",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -536,7 +536,7 @@ private fun SavedAppVolumeCard(
                     }
                 ) {
                     Text(
-                        text = if (app.isMuted) "Muted" else "$effectivePercent%",
+                        text = if (app.isMuted) "ミュート" else "$effectivePercent%",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = if (app.isMuted) {
@@ -554,7 +554,7 @@ private fun SavedAppVolumeCard(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_delete),
-                        contentDescription = "Remove saved app",
+                        contentDescription = "保存済みアプリを削除",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
@@ -574,7 +574,7 @@ private fun SavedAppVolumeCard(
                         painter = painterResource(
                             if (app.isMuted) R.drawable.ic_volume_off else R.drawable.ic_volume_up
                         ),
-                        contentDescription = if (app.isMuted) "Unmute ${app.appName}" else "Mute ${app.appName}"
+                        contentDescription = if (app.isMuted) "${app.appName} のミュート解除" else "${app.appName} をミュート"
                     )
                 }
 
@@ -776,7 +776,7 @@ private fun EmptyNowPlayingCard(onRefresh: () -> Unit) {
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "Audio players will automatically show up here as soon as they output sound.",
+                text = "音声を再生すると自動的に表示されます。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -927,33 +927,33 @@ private fun ShizukuStatusCard(
     )
 
     val title = when (status) {
-        ShizukuConnectionStatus.WAITING_FOR_SHIZUKU -> "Waiting for Shizuku"
-        ShizukuConnectionStatus.SHIZUKU_OUTDATED -> "Shizuku Update Required"
-        ShizukuConnectionStatus.PERMISSION_REQUIRED -> "Shizuku Permission Needed"
-        ShizukuConnectionStatus.PERMISSION_DENIED -> "Shizuku Permission Denied"
-        ShizukuConnectionStatus.BINDING -> "Connecting Mixer Service…"
+        ShizukuConnectionStatus.WAITING_FOR_SHIZUKU -> "Shizuku の起動待ち"
+        ShizukuConnectionStatus.SHIZUKU_OUTDATED -> "Shizuku の更新が必要です"
+        ShizukuConnectionStatus.PERMISSION_REQUIRED -> "Shizuku の権限が必要です"
+        ShizukuConnectionStatus.PERMISSION_DENIED -> "権限が拒否されました"
+        ShizukuConnectionStatus.BINDING -> "接続中…"
         ShizukuConnectionStatus.CONNECTED -> "Shizuku 接続済み"
-        ShizukuConnectionStatus.DISCONNECTED -> "Mixer Service Disconnected"
+        ShizukuConnectionStatus.DISCONNECTED -> "接続が切断されました"
     }
 
     val subtitle = when (status) {
         ShizukuConnectionStatus.WAITING_FOR_SHIZUKU ->
-            errorMessage ?: "Start the Shizuku service on your device to enable per-app volume control."
+            errorMessage ?: "Shizuku を起動してください。"
         ShizukuConnectionStatus.SHIZUKU_OUTDATED ->
-            errorMessage ?: "Please update Shizuku to v11 or newer."
+            errorMessage ?: "Shizuku を v11 以上に更新してください。"
         ShizukuConnectionStatus.PERMISSION_REQUIRED ->
-            "Grant Shizuku access so PixelVolumeMixer can inspect and scale active audio streams."
+            "アプリ別音量制御に必要な権限を許可してください。"
         ShizukuConnectionStatus.PERMISSION_DENIED ->
-            "Permission was denied. Tap below to grant Shizuku access."
+            "下のボタンから権限を許可してください。"
         ShizukuConnectionStatus.BINDING ->
-            "Starting privileged AudioManager UserService…"
+            "音量制御サービスを起動中…"
         ShizukuConnectionStatus.CONNECTED -> {
-            val apiText = apiVersion?.let { "Shizuku API v$it" } ?: "UserService active"
-            val streamText = if (activeCount == 1) "1 active app" else "$activeCount active apps"
+            val apiText = apiVersion?.let { "Shizuku API v$it" } ?: "サービス稼働中"
+            val streamText = if (activeCount == 1) "1 アプリ再生中" else "$activeCount アプリ再生中"
             "$apiText • $streamText"
         }
         ShizukuConnectionStatus.DISCONNECTED ->
-            errorMessage ?: "The Shizuku UserService stopped. Tap Rebind to reconnect."
+            errorMessage ?: "再接続してください。"
     }
 
     val buttonText = when (status) {
