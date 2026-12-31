@@ -4,7 +4,7 @@ on:
     branches: [master]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,3 +21,9 @@ jobs:
           name: PixelVolumeMixer-Lite
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: Publish beta APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk PixelVolumeMixer-Lite.apk
+          gh release create v1.0-beta.1 PixelVolumeMixer-Lite.apk --target "$GITHUB_SHA" --title "Pixel Volume Mixer Lite 1.0 Beta" --prerelease --notes "Debug-signed beta. Build and unit tests passed. Pixel 10 and screen-off behavior are not yet device-tested." || gh release upload v1.0-beta.1 PixelVolumeMixer-Lite.apk --clobber
