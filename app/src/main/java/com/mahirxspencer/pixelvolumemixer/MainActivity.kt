@@ -1,11 +1,9 @@
 package com.mahirxspencer.pixelvolumemixer
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -71,7 +69,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mahirxspencer.pixelvolumemixer.ui.theme.PixelVolumeMixerTheme
 import kotlin.math.roundToInt
@@ -92,11 +89,9 @@ class MainActivity : ComponentActivity() {
                     onRefresh = viewModel::refreshActiveApps,
                     onSetAppVolume = viewModel::setAppVolume,
                     onToggleMute = viewModel::toggleMute,
-                    onSetAllowOverlap = viewModel::setAllowOverlap,
                     onAddAppToSaved = viewModel::addAppToSaved,
                     onRemoveSavedApp = viewModel::removeSavedApp,
-                    onToggleBackgroundService = viewModel::setBackgroundServiceEnabled,
-                    onToggleFloatingOverlay = viewModel::setFloatingOverlayEnabled
+                    onToggleBackgroundService = viewModel::setBackgroundServiceEnabled
                 )
             }
         }
@@ -111,11 +106,9 @@ fun VolumeMixerScreen(
     onRefresh: () -> Unit,
     onSetAppVolume: (packageName: String, uid: Int?, volume: Float) -> Unit,
     onToggleMute: (packageName: String, uid: Int?) -> Unit,
-    onSetAllowOverlap: (packageName: String, allow: Boolean) -> Unit,
     onAddAppToSaved: (packageName: String, initialVolume: Float) -> Unit,
     onRemoveSavedApp: (packageName: String) -> Unit,
-    onToggleBackgroundService: (Boolean) -> Unit,
-    onToggleFloatingOverlay: (Boolean) -> Unit
+    onToggleBackgroundService: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
     var showAppPicker by remember { mutableStateOf(false) }
@@ -144,45 +137,12 @@ fun VolumeMixerScreen(
         }
     }
 
-    val overlayPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) {
-        if (Settings.canDrawOverlays(context)) {
-            onToggleFloatingOverlay(true)
-        }
-    }
-
-    val handleToggleFloatingOverlay: (Boolean) -> Unit = { enabled ->
-        when {
-            !enabled -> onToggleFloatingOverlay(false)
-            Settings.canDrawOverlays(context) -> onToggleFloatingOverlay(true)
-            else -> {
-                // Send the user straight to this app's "Display over other apps" screen.
-                val permissionIntent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    "package:${context.packageName}".toUri()
-                )
-                try {
-                    overlayPermissionLauncher.launch(permissionIntent)
-                } catch (_: Throwable) {
-                    try {
-                        overlayPermissionLauncher.launch(
-                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
-                        )
-                    } catch (_: Throwable) {
-                        // Device has no overlay settings screen; leave the toggle off.
-                    }
-                }
-            }
-        }
-    }
-
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
                     Text(
-                        text = "Pixel Volume Mixer",
+                        text = "Pixel Volume Mixer Lite",
                         fontWeight = FontWeight.SemiBold
                     )
                 },
@@ -213,7 +173,7 @@ fun VolumeMixerScreen(
                             contentDescription = null
                         )
                     },
-                    text = { Text("Add App") }
+                    text = { Text("アプリ追加") }
                 )
             }
         }
@@ -235,17 +195,6 @@ fun VolumeMixerScreen(
                 )
             }
 
-            // The overlay needs the overlay permission plus the foreground service, not a live
-            // Shizuku connection, so this card stays reachable while Shizuku is off.
-            item(key = "floating_overlay_toggle") {
-                FloatingOverlayCard(
-                    isEnabled = uiState.isFloatingOverlayEnabled,
-                    hasPermission = Settings.canDrawOverlays(context),
-                    mixerConnected = uiState.shizukuStatus == ShizukuConnectionStatus.CONNECTED,
-                    onToggle = handleToggleFloatingOverlay
-                )
-            }
-
             if (uiState.shizukuStatus == ShizukuConnectionStatus.CONNECTED) {
                 item(key = "background_service_toggle") {
                     BackgroundServiceCard(
@@ -257,7 +206,7 @@ fun VolumeMixerScreen(
                 // Section 1: NOW PLAYING
                 item(key = "header_now_playing") {
                     SectionHeader(
-                        title = "Now Playing",
+                        title = "再生中",
                         count = uiState.nowPlayingApps.size,
                         badgeColor = MaterialTheme.colorScheme.primaryContainer,
                         badgeTextColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -293,7 +242,7 @@ fun VolumeMixerScreen(
                 // Section 2: SAVED APP VOLUMES
                 item(key = "header_saved_apps") {
                     SectionHeader(
-                        title = "Saved App Volumes",
+                        title = "保存済みアプリ",
                         count = uiState.savedAppVolumes.size,
                         badgeColor = MaterialTheme.colorScheme.secondaryContainer,
                         badgeTextColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -316,9 +265,6 @@ fun VolumeMixerScreen(
                             },
                             onToggleMute = {
                                 onToggleMute(app.packageName, app.activeUid)
-                            },
-                            onToggleOverlap = { allow ->
-                                onSetAllowOverlap(app.packageName, allow)
                             },
                             onRemove = {
                                 onRemoveSavedApp(app.packageName)
@@ -458,7 +404,7 @@ private fun NowPlayingAppCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Save", style = MaterialTheme.typography.labelSmall)
+                        Text("保存", style = MaterialTheme.typography.labelSmall)
                     }
                 }
 
@@ -518,7 +464,6 @@ private fun SavedAppVolumeCard(
     app: SavedAppVolumeItem,
     onVolumeChange: (Float) -> Unit,
     onToggleMute: () -> Unit,
-    onToggleOverlap: (Boolean) -> Unit,
     onRemove: () -> Unit
 ) {
     val iconBitmap = rememberAppIcon(app.packageName)
@@ -643,37 +588,6 @@ private fun SavedAppVolumeCard(
                 )
             }
 
-            // Audio Focus Overlap / Mixing Row
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Allow Overlap / Mixing",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Stops this app from pausing other audio. Apps that need audio focus, such as YouTube, can stop playing: turn this off for those.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = app.allowOverlap,
-                        onCheckedChange = onToggleOverlap
-                    )
-                }
-            }
         }
     }
 }
@@ -742,14 +656,14 @@ private fun AppPickerDialog(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Add App to Volume Mixer",
+                    text = "アプリを追加",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
                 IconButton(onClick = onDismiss) {
                     Icon(
                         painter = painterResource(R.drawable.ic_close),
-                        contentDescription = "Close"
+                        contentDescription = "閉じる"
                     )
                 }
             }
@@ -760,7 +674,7 @@ private fun AppPickerDialog(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Search installed apps…") },
+                placeholder = { Text("アプリを検索…") },
                 leadingIcon = {
                     Icon(
                         painter = painterResource(R.drawable.ic_search),
@@ -818,7 +732,7 @@ private fun AppPickerDialog(
 
                         if (isAlreadyAdded) {
                             Text(
-                                text = "Added",
+                                text = "追加済み",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold
@@ -830,7 +744,7 @@ private fun AppPickerDialog(
                                     onDismiss()
                                 }
                             ) {
-                                Text("Add")
+                                Text("追加")
                             }
                         }
                     }
@@ -857,7 +771,7 @@ private fun EmptyNowPlayingCard(onRefresh: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "No Audio Playing",
+                text = "再生中の音声はありません",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
@@ -868,7 +782,7 @@ private fun EmptyNowPlayingCard(onRefresh: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(2.dp))
             FilledTonalButton(onClick = onRefresh) {
-                Text("Refresh")
+                Text("更新")
             }
         }
     }
@@ -891,12 +805,12 @@ private fun EmptySavedAppsCard(onAddClick: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "No Saved Apps Yet",
+                text = "保存済みアプリはありません",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "Tap '+ Add App' or 'Save' on an active player to pin persistent volume levels and toggle audio overlap mixing.",
+                text = "アプリを追加すると音量設定を保存できます。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -908,7 +822,7 @@ private fun EmptySavedAppsCard(onAddClick: () -> Unit) {
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Add Your First App")
+                Text("アプリを追加")
             }
         }
     }
@@ -960,88 +874,15 @@ private fun BackgroundServiceCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Background Mixer Service",
+                    text = "バックグラウンド音量制御",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = if (isEnabled) {
-                        "Enforcing volume levels in background and track changes"
+                        "画面消灯中も設定を適用"
                     } else {
-                        "Disabled • Sliders only active when app is open"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Switch(
-                checked = isEnabled,
-                onCheckedChange = onToggle
-            )
-        }
-    }
-}
-
-@Composable
-private fun FloatingOverlayCard(
-    isEnabled: Boolean,
-    hasPermission: Boolean,
-    mixerConnected: Boolean,
-    onToggle: (Boolean) -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (isEnabled) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_tune),
-                    contentDescription = null,
-                    tint = if (isEnabled) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Floating Edge Overlay",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = when {
-                        !isEnabled && !hasPermission -> "Needs \"Display over other apps\" permission"
-                        !isEnabled -> "Quick mixer over Chrome without pausing video"
-                        !hasPermission -> "Enabled • grant \"Display over other apps\" to show it"
-                        !mixerConnected -> "Enabled • pill appears once Shizuku connects"
-                        else -> "Edge pill active • tap it for the quick mixer"
+                        "停止中"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1091,7 +932,7 @@ private fun ShizukuStatusCard(
         ShizukuConnectionStatus.PERMISSION_REQUIRED -> "Shizuku Permission Needed"
         ShizukuConnectionStatus.PERMISSION_DENIED -> "Shizuku Permission Denied"
         ShizukuConnectionStatus.BINDING -> "Connecting Mixer Service…"
-        ShizukuConnectionStatus.CONNECTED -> "Shizuku Connected"
+        ShizukuConnectionStatus.CONNECTED -> "Shizuku 接続済み"
         ShizukuConnectionStatus.DISCONNECTED -> "Mixer Service Disconnected"
     }
 
@@ -1117,9 +958,9 @@ private fun ShizukuStatusCard(
 
     val buttonText = when (status) {
         ShizukuConnectionStatus.PERMISSION_REQUIRED,
-        ShizukuConnectionStatus.PERMISSION_DENIED -> "Grant Permission"
-        ShizukuConnectionStatus.WAITING_FOR_SHIZUKU -> "Retry"
-        ShizukuConnectionStatus.DISCONNECTED -> "Rebind"
+        ShizukuConnectionStatus.PERMISSION_DENIED -> "権限を許可"
+        ShizukuConnectionStatus.WAITING_FOR_SHIZUKU -> "再試行"
+        ShizukuConnectionStatus.DISCONNECTED -> "再接続"
         else -> null
     }
 
@@ -1173,7 +1014,7 @@ private fun ShizukuStatusCard(
 
                 if (isConnected) {
                     FilledTonalButton(onClick = onActionClick) {
-                        Text("Rebind")
+                        Text("再接続")
                     }
                 }
             }
