@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">PixelVolumeMixer</string>
+    <string name="app_name">Pixel Volume Mixer Lite</string>
     <string name="tile_label">Quick Mixer</string>
     <string name="tile_subtitle_on">Overlay on</string>
     <string name="tile_subtitle_off">Overlay off</string>
