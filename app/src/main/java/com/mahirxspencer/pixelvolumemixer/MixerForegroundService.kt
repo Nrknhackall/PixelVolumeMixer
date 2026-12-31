@@ -24,16 +24,14 @@ class MixerForegroundService : Service() {
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private lateinit var notificationManager: NotificationManager
     private lateinit var mixerManager: VolumeMixerManager
-    private lateinit var overlayController: OverlayController
 
     override fun onCreate() {
         super.onCreate()
         notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         mixerManager = VolumeMixerManager.getInstance(applicationContext)
-        overlayController = OverlayController(applicationContext)
 
         createNotificationChannel()
-        val initialNotification = buildNotification("Maintaining per-app volume mixer in the background")
+        val initialNotification = buildNotification("バックグラウンドで音量設定を適用中")
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(
@@ -55,7 +53,7 @@ class MixerForegroundService : Service() {
         serviceScope.launch {
             mixerManager.activeApps.collectLatest { apps ->
                 val text = when {
-                    apps.isEmpty() -> "Ready • No active audio streams"
+                    apps.isEmpty() -> "待機中・再生中の音声なし"
                     apps.size == 1 -> "Active: ${apps.first().appName}"
                     else -> "Controlling ${apps.size} apps: " + apps.joinToString(", ") { it.appName }
                 }
@@ -63,15 +61,6 @@ class MixerForegroundService : Service() {
             }
         }
 
-        // Host the floating edge handle while the service is alive. Using the service keeps
-        // the overlay available across Chrome/YouTube without ever pausing the activity.
-        serviceScope.launch {
-            mixerManager.isFloatingOverlayEnabled.collectLatest { enabled ->
-                // The controller re-checks the overlay permission itself and reacts when it is
-                // revoked or granted while this service is alive.
-                overlayController.setEnabled(enabled)
-            }
-        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -86,11 +75,6 @@ class MixerForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        try {
-            overlayController.destroy()
-        } catch (t: Throwable) {
-            Log.d(TAG, "Overlay cleanup ignored: ${t.message}")
-        }
         serviceScope.cancel()
         super.onDestroy()
         Log.d(TAG, "MixerForegroundService destroyed")
@@ -131,14 +115,14 @@ class MixerForegroundService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_music_note)
-            .setContentTitle("Pixel Volume Mixer")
+            .setContentTitle("Pixel Volume Mixer Lite")
             .setContentText(contentText)
             .setContentIntent(contentPendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .addAction(0, "Stop", stopPendingIntent)
+            .addAction(0, "停止", stopPendingIntent)
             .build()
     }
 
